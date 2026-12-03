@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.1.20 — 2026-12-03
+
+- Load registered extensions without explicit configuration in `lint:container` and `container:dump --format=php`, like the runtime build does. Since 1.1.18 both could report missing services (for example `maker.file_manager` from MakerBundle) for a container that boots fine.
+
 ## 1.1.19 — 2026-11-28
 
 - Update the locked Symfony components to 8.1.12 for the November 25 security advisories.
