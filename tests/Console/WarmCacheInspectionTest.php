@@ -10,6 +10,8 @@ use SymPress\Kernel\Console\DebugContainerCommand;
 use SymPress\Kernel\Console\LintContainerCommand;
 use SymPress\Kernel\Tests\Kernel\KernelTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\DependencyInjection\ServicesResetter;
 
@@ -49,6 +51,31 @@ final class WarmCacheInspectionTest extends KernelTestCase
         $tester = new CommandTester(new LintContainerCommand($container));
         self::assertSame(1, $tester->execute([]));
         self::assertStringContainsString('missing.service', $tester->getDisplay());
+    }
+
+    public function testCompilingCommandsLoadExtensionsWithoutConfigurationLikeTheRuntimeBuild(): void
+    {
+        $kernel = $this->kernel($this->tmpPath('implicit-extension'));
+
+        foreach (['lint', 'dump'] as $command) {
+            $container = $kernel->createContainer();
+            $kernel->configureContainer($container->builder(), $container, new BundleRegistry());
+            $container->builder()->registerExtension(new class extends Extension {
+                public function load(array $configs, ContainerBuilder $container): void
+                {
+                    $container->register('implicit.service', \stdClass::class)->setPublic(true);
+                }
+
+                public function getAlias(): string
+                {
+                    return 'implicit';
+                }
+            });
+            $container->builder()->setAlias('implicit.alias', 'implicit.service')->setPublic(true);
+
+            $tester = new CommandTester($command === 'lint' ? new LintContainerCommand($container) : new ContainerDumpCommand($container));
+            self::assertSame(0, $tester->execute($command === 'lint' ? [] : ['--format' => 'php']), $tester->getDisplay());
+        }
     }
 
     /** @param array<string, mixed> $input */
