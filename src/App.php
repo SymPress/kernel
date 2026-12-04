@@ -122,6 +122,7 @@ final class App
     public function boot(): void
     {
         $readyContainer = null;
+        $hooks = null;
         try {
             if ($this->booted) {
                 return;
@@ -161,7 +162,8 @@ final class App
             self::dispatchAction(self::ACTION_CONTAINER_READY, $container, $bundles);
             self::dispatchAction(self::LEGACY_ACTION_CONTAINER_READY, $container);
             $this->applyDebugState();
-            $this->registerHooks();
+            $hooks = $this->hookLoader();
+            $hooks?->register();
             // The kernel owns rollback once it starts attaching bundles.
             $readyContainer = null;
             $this->kernel->boot($container, $bundles);
@@ -171,6 +173,11 @@ final class App
             self::dispatchAction(self::ACTION_BOOTED, $container, $bundles);
             self::dispatchAction(self::LEGACY_ACTION_CONTAINER_LOADED, $container);
         } catch (\Throwable $throwable) {
+            try {
+                $hooks?->unregister();
+            } catch (\Throwable $error) {
+                error_log('[sympress/kernel] Hook rollback failed: ' . $error::class);
+            }
             $this->rollbackNativeBoot($readyContainer);
             $this->booted = false;
             $this->booting = false;
@@ -266,19 +273,15 @@ final class App
         return $container;
     }
 
-    private function registerHooks(): void
+    private function hookLoader(): ?HookLoader
     {
         if (!$this->container instanceof Container || !$this->container->has(HookLoader::class)) {
-            return;
+            return null;
         }
 
         $hookLoader = $this->container->get(HookLoader::class);
 
-        if (!$hookLoader instanceof HookLoader) {
-            return;
-        }
-
-        $hookLoader->register();
+        return $hookLoader instanceof HookLoader ? $hookLoader : null;
     }
 
     private function applyDebugState(): void

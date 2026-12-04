@@ -140,6 +140,7 @@ final class ServiceShutdownTest extends KernelTestCase
         yield 'normal boot' => [''];
         yield 'booted hook failure followed by retry' => ['kernel.booted'];
         yield 'ready hook failure followed by retry' => ['kernel.container_ready'];
+        yield 'partial hook registration followed by retry' => ['fixture.filter'];
     }
 
     #[DataProvider('bootScenarios')]
@@ -158,14 +159,29 @@ use SymPress\Kernel\Tests\Kernel\ShutdownResource;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 return static function (ContainerConfigurator $config): void {
     $config->services()->set('resource', ShutdownResource::class)->public()
-        ->tag('kernel.reset', ['method' => 'close', 'on_shutdown' => 'only']);
+        ->tag('kernel.reset', ['method' => 'close', 'on_shutdown' => 'only'])
+        ->tag('kernel.hook', ['hook' => 'fixture.action', 'method' => 'close', 'priority' => 12])
+        ->tag('kernel.hook', ['type' => 'filter', 'hook' => 'fixture.filter', 'method' => 'close', 'priority' => 42]);
 };
 PHP);
         $script = <<<'PHP'
 require $argv[1];
 $GLOBALS['failingHook'] = $argv[3];
-function add_action(string $hook, mixed $callback, int $priority = 10, int $accepted = 1): bool { return true; }
-function add_filter(string $hook, mixed $callback, int $priority = 10, int $accepted = 1): bool { return true; }
+function add_filter(string $hook, Closure $callback, int $priority, int $accepted): bool {
+    $GLOBALS['hooks'][$hook][$priority][spl_object_id($callback)] = $callback;
+    if ($hook === $GLOBALS['failingHook']) { do_action($hook); }
+    return true;
+}
+function add_action(string $hook, Closure $callback, int $priority, int $accepted): bool {
+    return add_filter($hook, $callback, $priority, $accepted);
+}
+function remove_filter(string $hook, Closure $callback, int $priority): bool {
+    unset($GLOBALS['hooks'][$hook][$priority][spl_object_id($callback)]);
+    return true;
+}
+function remove_action(string $hook, Closure $callback, int $priority): bool {
+    return remove_filter($hook, $callback, $priority);
+}
 function do_action(string $hook, mixed ...$arguments): void {
     if ($hook === $GLOBALS['failingHook']) {
         $GLOBALS['failingHook'] = '';
@@ -185,12 +201,17 @@ try {
     echo "caught|";
     $app->boot();
 }
-SymPress\Kernel\App::make('resource')->onClose = static function (): void { echo "native cleanup|"; };
+$resource = SymPress\Kernel\App::make('resource');
+$resource->onClose = static function (): void { echo "fresh hook|"; };
+foreach (['fixture.action' => 12, 'fixture.filter' => 42] as $hook => $priority) {
+    foreach ($GLOBALS['hooks'][$hook][$priority] as $callback) { $callback(); }
+}
+$resource->onClose = static function (): void { echo "native cleanup|"; };
 echo "request|";
 PHP;
         $process = new Process([PHP_BINARY, '-r', $script, dirname(__DIR__, 2) . '/vendor/autoload.php', $root, $failingHook]);
         $process->mustRun();
-        $expected = ($failingHook !== '' ? 'rollback cleanup|caught|' : '') . 'request|wordpress shutdown|native cleanup|';
+        $expected = ($failingHook !== '' ? 'rollback cleanup|caught|' : '') . 'fresh hook|fresh hook|request|wordpress shutdown|native cleanup|';
         self::assertSame($expected, $process->getOutput(), $process->getErrorOutput());
     }
 }
