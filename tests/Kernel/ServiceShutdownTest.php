@@ -42,6 +42,10 @@ final class ServiceShutdownTest extends KernelTestCase
         $container->builder()->register('shutdown.explicit', NativeShutdownService::class)
             ->setAutoconfigured(true)->setPublic(true)
             ->addTag('kernel.reset', ['method' => 'reset', 'on_shutdown' => 'only']);
+        $container->builder()->register('shutdown.optional', NativeShutdownService::class)
+            ->setAutoconfigured(true)->setPublic(true)
+            ->addTag('kernel.reset', ['method' => '?reset', 'on_shutdown' => 'only'])
+            ->addTag('kernel.reset', ['on_shutdown' => 'only', 'method' => '?reset', 'on_invalid' => 'ignore']);
         $container->builder()->register('shutdown.only', ShutdownResource::class)
             ->setPublic(true)->addTag('kernel.reset', ['method' => 'close', 'on_shutdown' => 'only']);
         $kernel->createRuntimeContainer($container, $registry, $files);
@@ -52,6 +56,7 @@ final class ServiceShutdownTest extends KernelTestCase
         $lazy = $container->get('shutdown.lazy');
         $resource = $container->get('shutdown.only');
         $explicit = $container->get('shutdown.explicit');
+        $optional = $container->get('shutdown.optional');
         $flag = $container->get('shutdown.flag');
         $resetter = $container->get('services_resetter');
         $kernel->boot($container, $registry);
@@ -61,6 +66,7 @@ final class ServiceShutdownTest extends KernelTestCase
         self::assertSame([false], $service->calls);
         self::assertSame(0, $resource->closed);
         self::assertSame([], $explicit->calls);
+        self::assertSame([], $optional->calls);
         self::assertTrue(new \ReflectionClass($lazy)->isUninitializedLazyObject($lazy));
         $kernel->shutdown();
         $kernel->shutdown();
@@ -70,6 +76,7 @@ final class ServiceShutdownTest extends KernelTestCase
         self::assertSame([false, true], $flag->calls);
         self::assertSame(1, $resource->closed);
         self::assertSame([false], $explicit->calls);
+        self::assertSame([false], $optional->calls);
         self::assertSame([false, true], $initialized->calls);
         foreach ($nonshared as $instance) {
             self::assertSame([false, true], $instance->calls);

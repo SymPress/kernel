@@ -41,17 +41,23 @@ final class ShutdownServicePass implements CompilerPassInterface
     {
         $explicitReset = false;
         foreach ($tags as $attributes) {
-            $explicitReset = $explicitReset || (($attributes['method'] ?? null) === 'reset'
+            $explicitReset = $explicitReset || (self::isResetMethod($attributes['method'] ?? null)
                 && isset($attributes['on_shutdown']));
         }
 
         $registered = [];
+        $resetModes = [];
         foreach ($tags as $attributes) {
-            if (($attributes['method'] ?? null) === 'reset') {
+            if (self::isResetMethod($attributes['method'] ?? null)) {
                 if ($explicitReset && !isset($attributes['on_shutdown'])) {
                     continue;
                 }
                 $attributes['on_shutdown'] ??= 'flag';
+                // ShutdownInterface guarantees reset() exists, including for optional method tags.
+                if (in_array($attributes['on_shutdown'], $resetModes, true)) {
+                    continue;
+                }
+                $resetModes[] = $attributes['on_shutdown'];
             }
             if (in_array($attributes, $registered, true)) {
                 continue;
@@ -61,5 +67,10 @@ final class ShutdownServicePass implements CompilerPassInterface
         }
 
         return $registered;
+    }
+
+    private static function isResetMethod(mixed $method): bool
+    {
+        return is_string($method) && in_array(strtolower($method), ['reset', '?reset'], true);
     }
 }
