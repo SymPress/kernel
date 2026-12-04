@@ -134,15 +134,16 @@ final class ServiceShutdownTest extends KernelTestCase
         self::assertSame($expected, $last->closed);
     }
 
-    /** @return iterable<string, array{bool}> */
+    /** @return iterable<string, array{string}> */
     public static function bootScenarios(): iterable
     {
-        yield 'normal boot' => [false];
-        yield 'booted hook failure followed by retry' => [true];
+        yield 'normal boot' => [''];
+        yield 'booted hook failure followed by retry' => ['kernel.booted'];
+        yield 'ready hook failure followed by retry' => ['kernel.container_ready'];
     }
 
     #[DataProvider('bootScenarios')]
-    public function testAppInvokesNativeCleanupAtPhpShutdown(bool $retry): void
+    public function testAppInvokesNativeCleanupAtPhpShutdown(string $failingHook): void
     {
         if (!is_a(ServicesResetter::class, ShutdownInterface::class, true)) {
             self::assertSame(0, new \ReflectionMethod(ServicesResetter::class, 'reset')->getNumberOfParameters());
@@ -162,14 +163,14 @@ return static function (ContainerConfigurator $config): void {
 PHP);
         $script = <<<'PHP'
 require $argv[1];
-$GLOBALS['failBootedHook'] = $argv[3] === 'retry';
+$GLOBALS['failingHook'] = $argv[3];
 function add_action(string $hook, mixed $callback, int $priority = 10, int $accepted = 1): bool { return true; }
 function add_filter(string $hook, mixed $callback, int $priority = 10, int $accepted = 1): bool { return true; }
 function do_action(string $hook, mixed ...$arguments): void {
-    if ($hook === SymPress\Kernel\App::ACTION_BOOTED && $GLOBALS['failBootedHook']) {
-        $GLOBALS['failBootedHook'] = false;
+    if ($hook === $GLOBALS['failingHook']) {
+        $GLOBALS['failingHook'] = '';
         SymPress\Kernel\App::make('resource')->onClose = static function (): void { echo "rollback cleanup|"; };
-        throw new RuntimeException('booted hook failure');
+        throw new RuntimeException('hook failure');
     }
 }
 register_shutdown_function(static function (): void { echo "wordpress shutdown|"; });
@@ -180,16 +181,16 @@ $app = SymPress\Kernel\App::new($kernel);
 try {
     $app->boot();
 } catch (RuntimeException $error) {
-    if ($error->getMessage() !== 'booted hook failure') { throw $error; }
+    if ($error->getMessage() !== 'hook failure') { throw $error; }
     echo "caught|";
     $app->boot();
 }
 SymPress\Kernel\App::make('resource')->onClose = static function (): void { echo "native cleanup|"; };
 echo "request|";
 PHP;
-        $process = new Process([PHP_BINARY, '-r', $script, dirname(__DIR__, 2) . '/vendor/autoload.php', $root, $retry ? 'retry' : 'normal']);
+        $process = new Process([PHP_BINARY, '-r', $script, dirname(__DIR__, 2) . '/vendor/autoload.php', $root, $failingHook]);
         $process->mustRun();
-        $expected = ($retry ? 'rollback cleanup|caught|' : '') . 'request|wordpress shutdown|native cleanup|';
+        $expected = ($failingHook !== '' ? 'rollback cleanup|caught|' : '') . 'request|wordpress shutdown|native cleanup|';
         self::assertSame($expected, $process->getOutput(), $process->getErrorOutput());
     }
 }

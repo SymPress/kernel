@@ -121,6 +121,7 @@ final class App
 
     public function boot(): void
     {
+        $readyContainer = null;
         try {
             if ($this->booted) {
                 return;
@@ -156,10 +157,13 @@ final class App
                 );
             }
 
+            $readyContainer = $container;
             self::dispatchAction(self::ACTION_CONTAINER_READY, $container, $bundles);
             self::dispatchAction(self::LEGACY_ACTION_CONTAINER_READY, $container);
             $this->applyDebugState();
             $this->registerHooks();
+            // The kernel owns rollback once it starts attaching bundles.
+            $readyContainer = null;
             $this->kernel->boot($container, $bundles);
             $this->booted = true;
             $this->booting = false;
@@ -167,7 +171,7 @@ final class App
             self::dispatchAction(self::ACTION_BOOTED, $container, $bundles);
             self::dispatchAction(self::LEGACY_ACTION_CONTAINER_LOADED, $container);
         } catch (\Throwable $throwable) {
-            $this->rollbackNativeBoot();
+            $this->rollbackNativeBoot($readyContainer);
             $this->booted = false;
             $this->booting = false;
             $this->container = null;
@@ -206,15 +210,15 @@ final class App
         return $value;
     }
 
-    private function rollbackNativeBoot(): void
+    private function rollbackNativeBoot(?Container $readyContainer): void
     {
-        if (!$this->nativeShutdownPending) {
-            return;
-        }
-
-        $this->nativeShutdownPending = false;
         try {
-            $this->kernel->shutdown();
+            if ($this->nativeShutdownPending) {
+                $this->nativeShutdownPending = false;
+                $this->kernel->shutdown();
+            } elseif ($readyContainer !== null && NativeServiceShutdown::supports(ServicesResetter::class)) {
+                NativeServiceShutdown::resetContainer($readyContainer);
+            }
         } catch (\Throwable $error) {
             // Preserve the boot exception; report cleanup failure without service data.
             error_log('[sympress/kernel] Boot rollback cleanup failed: ' . $error::class);
