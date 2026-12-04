@@ -1244,7 +1244,7 @@ and must observe the same resource set before publication. Warm loads do not
 compile again. Explicit immutable deployment mode skips these checks under its
 required build-ID contract.
 
-## Final service shutdown (Symfony 8.2 qualification)
+## Final service shutdown (Symfony 8.2)
 
 SymPress explicitly integrates the native `Symfony\Contracts\Service\ShutdownInterface`
 with its own kernel lifecycle. Merely upgrading DependencyInjection does not call
@@ -1259,9 +1259,9 @@ calls the native resetter with `reset(true)`. The first failure is rethrown afte
 remaining bundles and services have had an opportunity to clean up; App reports
 errors from the PHP shutdown callback through its existing error handling. Kernel
 state is cleared even on failure. Reentrant shutdown callbacks cannot repeat work.
-If a post-boot application hook fails, native kernel cleanup runs immediately,
-keeping a later boot attempt from retaining the failed container. The original
-boot error remains the reported error.
+A failing container-ready hook, bundle boot or post-boot hook also triggers cleanup.
+Each bundle that started booting is shut down in reverse order. The caller receives
+the original boot error and can retry with a fresh container.
 
 Services implementing the native ShutdownInterface receive `reset(false)` during
 ordinary resets and `reset(true)` during final cleanup. Autoconfiguration adds the
@@ -1275,9 +1275,8 @@ not created for cleanup. No Symfony implementation is copied into SymPress.
 DependencyInjection 8.1 and Service Contracts 3.7 remain supported. On those
 versions the new integration is inactive and ordinary ResetInterface behavior is
 preserved. Service Contracts 3.8 alone is insufficient: the installed native
-resetter must implement ShutdownInterface. Symfony 8.2 and Contracts 3.8 are still
-unreleased as of 2026-10-23; publish only after stable versions and consumer checks
-have confirmed the final contract.
+resetter must implement ShutdownInterface. DependencyInjection 8.2.0 requires
+Service Contracts 3.8.1 or newer within the 3.x series.
 
 Framework consumers only gain shutdown behavior for services that their installed
 bundle actually tags or autoconfigures. Doctrine connection closure must be
