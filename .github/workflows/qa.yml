@@ -20,3 +20,21 @@ jobs:
       php_version: '8.5'
     secrets:
       COMPOSER_AUTH_JSON: ${{ secrets.COMPOSER_AUTH_JSON }}
+
+  native-shutdown:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Resolve Symfony 8.2 for native shutdown
+        run: >
+          composer update 'symfony/dependency-injection:8.2.*' 'symfony/http-kernel:8.2.*'
+          symfony/config symfony/console symfony/routing symfony/var-dumper
+          --with-all-dependencies --minimal-changes --prefer-dist --no-progress --no-interaction
+      - name: Exercise native shutdown and rollback
+        run: vendor/bin/phpunit --filter 'PartialBootShutdownTest|ServiceShutdownTest'
