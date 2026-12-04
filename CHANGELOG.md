@@ -8,7 +8,7 @@ where applicable.
 
 ## 1.1.21 — 2026-12-04
 
-- Clean up initialized services after a container-ready hook or bundle boot fails. Bundles that started booting are shut down in reverse order, and the original boot error reaches the caller.
+- Clean up initialized services after a container-ready hook or bundle boot fails. Bundles that started booting are shut down in reverse order, and the original boot error reaches the caller. Retrying removes callbacks from the failed boot.
 - Honor optional reset method tags on shutdown-aware services and invoke equivalent callbacks once.
 
 ## 1.1.20 — 2026-12-03

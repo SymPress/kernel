@@ -28,6 +28,9 @@ final class HookLoader
 
     private bool $registered = false;
 
+    /** @var array<int, \Closure> */
+    private array $callbacks = [];
+
     public function register(): void
     {
         if ($this->registered) {
@@ -36,8 +39,9 @@ final class HookLoader
 
         $this->assertWordPressHooksAvailable();
 
-        foreach ($this->hooks as $hook) {
+        foreach ($this->hooks as $index => $hook) {
             $callback = $this->callback($hook['service'], $hook['method']);
+            $this->callbacks[$index] = $callback;
 
             if ($hook['type'] === 'filter') {
                 add_filter(
@@ -59,6 +63,22 @@ final class HookLoader
         }
 
         $this->registered = true;
+    }
+
+    /** @internal Remove callbacks belonging to a failed application boot. */
+    public function unregister(): void
+    {
+        foreach ($this->callbacks as $index => $callback) {
+            $hook = $this->hooks[$index];
+            if ($hook['type'] === 'filter') {
+                remove_filter($hook['hook'], $callback, $hook['priority']);
+                continue;
+            }
+
+            remove_action($hook['hook'], $callback, $hook['priority']);
+        }
+        $this->callbacks = [];
+        $this->registered = false;
     }
 
     private function assertWordPressHooksAvailable(): void
