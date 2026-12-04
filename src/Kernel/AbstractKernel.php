@@ -414,10 +414,20 @@ abstract class AbstractKernel implements KernelInterface
             $this->bundleRegistry = $bundles;
             $this->bundles = $this->bundleMap($bundles);
 
-            foreach ($bundles->all() as $metadata) {
-                $bundle = $metadata->bundle();
-                $bundle->setContainer($container);
-                $bundle->boot();
+            $started = [];
+            try {
+                foreach ($this->bundles as $bundle) {
+                    $started[] = $bundle;
+                    $bundle->setContainer($container);
+                    $bundle->boot();
+                }
+            } catch (Throwable $bootError) {
+                try {
+                    $this->closeBundlesAndServices($started);
+                } catch (Throwable $cleanupError) {
+                    error_log('[sympress/kernel] Bundle boot rollback failed: ' . $cleanupError::class);
+                }
+                throw $bootError;
             }
         }
 
@@ -432,9 +442,15 @@ abstract class AbstractKernel implements KernelInterface
 
         // Mark the lifecycle closed before invoking callbacks, including reentrant ones.
         $this->booted = false;
+        $this->closeBundlesAndServices($this->bundles);
+    }
+
+    /** @param array<array-key, BundleInterface> $bundles */
+    private function closeBundlesAndServices(array $bundles): void
+    {
         $failure = null;
         try {
-            foreach (array_reverse($this->bundles) as $bundle) {
+            foreach (array_reverse($bundles) as $bundle) {
                 try {
                     $bundle->shutdown();
                 } catch (Throwable $error) {
@@ -448,7 +464,7 @@ abstract class AbstractKernel implements KernelInterface
             }
 
             try {
-                $this->shutdownServices();
+                NativeServiceShutdown::resetContainer($this->container);
             } catch (Throwable $error) {
                 $failure ??= $error;
             }
@@ -462,20 +478,6 @@ abstract class AbstractKernel implements KernelInterface
         if ($failure !== null) {
             throw $failure;
         }
-    }
-
-    private function shutdownServices(): void
-    {
-        if (!$this->container?->has('services_resetter')) {
-            return;
-        }
-
-        $resetter = $this->container->get('services_resetter');
-        if ($resetter === null) {
-            return;
-        }
-
-        NativeServiceShutdown::reset($resetter);
     }
 
     /** @return array<string, BundleInterface> */
