@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.1.22 — 2026-12-18
+
+- Update affected Symfony components in the lock file to 8.1.15. Require patched HTTP, routing and expression components and exclude affected ErrorHandler releases.
+
 ## 1.1.21 — 2026-12-04
 
 - Clean up initialized services after a container-ready hook or bundle boot fails. Bundles that started booting are shut down in reverse order, and the original boot error reaches the caller. Retrying removes callbacks from the failed boot.
