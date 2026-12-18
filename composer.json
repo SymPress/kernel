@@ -22,17 +22,20 @@
         "symfony/clock": "^8.0",
         "symfony/dependency-injection": "^8.1.8",
         "symfony/event-dispatcher": "^8.0",
-        "symfony/expression-language": "^8.1.12",
+        "symfony/expression-language": "~8.1.15 || ^8.2.2",
         "symfony/filesystem": "^8.1.11",
-        "symfony/http-foundation": "^8.1.11",
-        "symfony/http-kernel": "^8.1.12",
-        "symfony/routing": "^8.1.12",
+        "symfony/http-foundation": "~8.1.15 || ^8.2.2",
+        "symfony/http-kernel": "~8.1.15 || ^8.2.2",
+        "symfony/routing": "~8.1.15 || ^8.2.2",
         "symfony/service-contracts": "^3.6",
         "symfony/yaml": "^8.1.11"
     },
     "require-dev": {
         "composer/semver": "^3.4",
         "sympress/qa": "^0.1.2"
+    },
+    "conflict": {
+        "symfony/error-handler": "<7.4.27 || >=8 <8.1.15 || >=8.2 <8.2.2"
     },
     "autoload": {
         "psr-4": {
