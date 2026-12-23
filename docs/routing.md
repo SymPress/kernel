@@ -124,6 +124,10 @@ REST-specific options:
 - `show_in_index`: passed to WordPress when set to a boolean.
 - `override`: passed as the fourth `register_rest_route()` argument.
 
+Requests whose body or query contradicts a path parameter, e.g. `/items/5?id=7`,
+get status 400 before the permission callback runs: WordPress reads the query value,
+controllers receive the path value.
+
 Class-level `Route` options are inherited by method routes. This makes the REST
 namespace a good fit for the controller class:
 

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 namespace {
+    require_once __DIR__ . '/../Support/wp-error.php';
+
     if (!function_exists('register_rest_route')) {
         function register_rest_route(
             string $namespace,
@@ -173,6 +175,23 @@ namespace SymPress\Kernel\Tests\Routing {
                 ],
                 $route['args']['callback']($request),
             );
+        }
+
+        public function testRestRoutesRejectParametersThatContradictThePath(): void
+        {
+            $loader = $this->compileFixture()->get(RouteLoader::class);
+            self::assertInstanceOf(RouteLoader::class, $loader);
+            $loader->registerRestRoutes();
+            $permission = $this->registeredRestRoute('kernel-fixture/v1')['args']['permission_callback'];
+
+            // "/items/5?id=7": the permission check would read 7 while the controller receives 5.
+            $error = $permission(new FakeRestRequest(['allowed' => true, 'id' => '7'], ['id' => '5']));
+            self::assertInstanceOf(\WP_Error::class, $error);
+            self::assertSame('rest_ambiguous_param', $error->get_error_code());
+            self::assertSame(['status' => 400], $error->get_error_data());
+            self::assertInstanceOf(\WP_Error::class, $permission(new FakeRestRequest(['allowed' => true, 'id' => ['5']], ['id' => '5'])));
+            self::assertTrue($permission(new FakeRestRequest(['allowed' => true, 'id' => 5], ['id' => '5'])));
+            self::assertTrue($permission(new FakeRestRequest(['allowed' => true, 'id' => '7'], ['id' => ''])));
         }
 
         public function testRestRoutesWithoutPermissionCallbackFailClosed(): void
