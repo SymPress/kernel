@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.1.23 — 2026-12-23
+
+- Write logs next to the private cache when `var/log` lies in the webroot, as in a classic WordPress install where the project directory is served itself. Check `var/log` there and delete old log files. `APP_LOG_DIR` stays as configured.
+
 ## 1.1.22 — 2026-12-18
 
 - Update affected Symfony components in the lock file to 8.1.15. Require patched HTTP, routing and expression components and exclude affected ErrorHandler releases.
