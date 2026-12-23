@@ -66,7 +66,7 @@ final class KernelConfigurationResolver
             return null;
         }
 
-        return sprintf('%s/var/log', $this->projectDir);
+        return CachePath::logDirectory($this->projectDir, $this->environment);
     }
 
     /** @return list<string> */

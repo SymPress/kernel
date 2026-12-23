@@ -164,10 +164,23 @@ final class CachePath
         return !is_link($path) && is_dir($path) && fileowner($path) === $owner && (fileperms($path) & 0022) === 0;
     }
 
+    /** The default log directory; a project that is served itself logs next to its private cache. */
+    public static function logDirectory(string $project, string $environment): string
+    {
+        $directory = $project . '/var/log';
+
+        return self::isPublic($directory) ? dirname(self::privateFallback($project, $environment)) . '/log' : $directory;
+    }
+
     private static function isPublic(string $path): bool
     {
         $resolved = self::canonical($path);
-        foreach ([$_SERVER['DOCUMENT_ROOT'] ?? null, defined('WP_CONTENT_DIR') ? constant('WP_CONTENT_DIR') : null] as $public) {
+        $roots = [$_SERVER['DOCUMENT_ROOT'] ?? null];
+        // The command line has no document root; WordPress itself is always served.
+        foreach (['ABSPATH', 'WP_CONTENT_DIR'] as $constant) {
+            $roots[] = defined($constant) ? constant($constant) : null;
+        }
+        foreach ($roots as $public) {
             if (is_string($public) && $public !== '' && ($resolved === self::canonical($public) || str_starts_with($resolved, rtrim(self::canonical($public), '/') . '/'))) {
                 return true;
             }
