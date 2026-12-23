@@ -194,6 +194,14 @@ namespace SymPress\Kernel\Tests\Routing {
             self::assertTrue($permission(new FakeRestRequest(['allowed' => true, 'id' => '7'], ['id' => ''])));
         }
 
+        public function testRestRoutesRejectRestrictionsThatWordPressIgnores(): void
+        {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('cannot restrict "host"');
+
+            $this->compileFixture([HostRestrictedRestController::class]);
+        }
+
         public function testRestRoutesWithoutPermissionCallbackFailClosed(): void
         {
             $this->expectException(InvalidArgumentException::class);

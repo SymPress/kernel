@@ -124,6 +124,9 @@ REST-specific options:
 - `show_in_index`: passed to WordPress when set to a boolean.
 - `override`: passed as the fourth `register_rest_route()` argument.
 
+`host`, `schemes` and `condition` fail during container compilation: WordPress cannot
+apply them to REST routes. Check such restrictions in the permission callback.
+
 Requests whose body or query contradicts a path parameter, e.g. `/items/5?id=7`,
 get status 400 before the permission callback runs: WordPress reads the query value,
 controllers receive the path value.

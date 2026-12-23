@@ -233,6 +233,17 @@ final class RouteCompilerPass implements CompilerPassInterface
      */
     private function restDefinition(string $name, Route $route): array
     {
+        // register_rest_route() knows none of these, so the route would answer without the restriction.
+        $restrictions = ['host' => $route->getHost(), 'schemes' => $route->getSchemes(), 'condition' => $route->getCondition()];
+
+        foreach ($restrictions as $restriction => $value) {
+            if ($value !== '' && $value !== []) {
+                throw new InvalidArgumentException(
+                    sprintf('REST route "%s" cannot restrict "%s"; check it in the permission callback.', $name, $restriction),
+                );
+            }
+        }
+
         $options = $route->getOptions();
         $namespace = $options['rest_namespace'] ?? $options['namespace'] ?? null;
 
