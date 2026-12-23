@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.1.25 — 2026-12-23
+
+- Fail container compilation when a REST route sets `host`, `schemes` or `condition`. WordPress ignores them, so the route answered without the restriction. Move such checks to the permission callback.
+
 ## 1.1.24 — 2026-12-23
 
 - Answer REST requests with status 400 when body or query contradict a path parameter, e.g. `/items/5?id=7`. The permission callback could check one value while the controller received the other. If a route changes a value that is also in its path, use a different name for the new value.
