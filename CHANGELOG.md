@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 where applicable.
 
+## 1.1.26 — 2026-12-23
+
+- Pass hook arguments by position only, as `do_action()` requires. Current PHPStan and WordPress stubs report this.
+
 ## 1.1.25 — 2026-12-23
 
 - Fail container compilation when a REST route sets `host`, `schemes` or `condition`. WordPress ignores them, so the route answered without the restriction. Move such checks to the permission callback.
