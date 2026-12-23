@@ -6,9 +6,13 @@ namespace SymPress\Kernel\Tests\Fixtures\RouteBundle\Src;
 
 final class FakeRestRequest
 {
-    /** @param array<string, mixed> $parameters */
+    /**
+     * @param array<string, mixed> $parameters
+     * @param array<string, mixed>|null $urlParameters
+     */
     public function __construct(
         private readonly array $parameters,
+        private readonly ?array $urlParameters = null,
     ) {
     }
 
@@ -26,9 +30,7 @@ final class FakeRestRequest
     /** @return array<string, mixed> */
     public function get_url_params(): array
     {
-        return [
-            'id' => (string) ($this->parameters['id'] ?? ''),
-        ];
+        return $this->urlParameters ?? array_intersect_key($this->parameters, ['id' => true]);
     }
 
     // phpcs:enable PSR1.Methods.CamelCapsMethodName

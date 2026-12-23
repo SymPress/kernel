@@ -247,6 +247,16 @@ final class RouteLoader
     private function restPermissionCallback(array $route): callable
     {
         return function (mixed $request = null) use ($route): mixed {
+            $ambiguous = $this->ambiguousRestParameter($request);
+
+            if ($ambiguous !== null) {
+                return new \WP_Error(
+                    'rest_ambiguous_param',
+                    sprintf('The parameter "%s" contradicts the request path.', $ambiguous),
+                    ['status' => 400],
+                );
+            }
+
             $permissionCallback = $route['rest']['permission_callback'];
 
             if ($permissionCallback === null) {
@@ -450,6 +460,32 @@ final class RouteLoader
         $path = str_replace('\\/', '/', $path);
 
         return str_starts_with($path, '/') ? $path : '/' . $path;
+    }
+
+    /**
+     * WordPress prefers body and query values over the path, controllers receive the path values.
+     * With "/items/5?id=7" a permission check could approve 7 while the controller changes 5.
+     */
+    private function ambiguousRestParameter(mixed $request): ?string
+    {
+        if (!is_object($request) || !method_exists($request, 'get_param')) {
+            return null;
+        }
+
+        foreach ($this->restRequestParameters($request) as $name => $value) {
+            $effective = $request->get_param($name);
+
+            // An optional path segment that the request left out contradicts nothing.
+            if ($value === '') {
+                continue;
+            }
+
+            if (!is_scalar($effective) || !is_scalar($value) || (string) $effective !== (string) $value) {
+                return $name;
+            }
+        }
+
+        return null;
     }
 
     /** @return array<string, mixed> */

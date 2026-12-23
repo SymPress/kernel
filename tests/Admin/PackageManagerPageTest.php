@@ -11,28 +11,7 @@ namespace {
         define('WP_PLUGIN_DIR', WP_CONTENT_DIR . '/plugins');
     }
 
-    if (!class_exists('WP_Error')) {
-        // phpcs:disable SymPress.Namespaces.Psr4.InvalidPSR4,Squiz.Classes.ValidClassName.NotCamelCaps,PSR1.Methods.CamelCapsMethodName.NotCamelCaps,Squiz.Classes.ClassDeclaration.SpaceBeforeKeyword
-        class WP_Error
-        {
-            public function __construct(
-                private readonly string $code,
-                private readonly string $message,
-            ) {
-            }
-
-            public function get_error_code(): string
-            {
-                return $this->code;
-            }
-
-            public function get_error_message(): string
-            {
-                return $this->message;
-            }
-        }
-        // phpcs:enable
-    }
+    require_once __DIR__ . '/../Support/wp-error.php';
 
     if (!function_exists('__')) {
         // phpcs:ignore SymPress.NamingConventions.ElementNameMinimalLength.TooShort
