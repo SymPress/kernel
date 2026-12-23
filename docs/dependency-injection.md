@@ -1031,6 +1031,11 @@ the same CLI/PHP-FPM identity and mode 0700, run production cache warmup and
 `lint:container` under that identity, then verify a request before switching traffic.
 Keep configured cache parents trusted and outside DOCUMENT_ROOT/WP_CONTENT_DIR.
 
+Logs go to `var/log`. If that directory lies below DOCUMENT_ROOT, ABSPATH or
+WP_CONTENT_DIR, they go to `<environment>/log` in the same private directory as the
+implicit cache. `APP_LOG_DIR` is used as configured and should point to a durable
+directory outside the webroot.
+
 Normal validation compares modification time and size for root/package Composer
 metadata and consumed configuration, including imports. Warm requests do not read
 these file contents. Container metadata and discovery descriptors are atomic JSON

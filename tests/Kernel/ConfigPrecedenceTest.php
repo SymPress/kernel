@@ -9,6 +9,7 @@ use SymPress\Kernel\Bundle\AbstractBundle;
 use SymPress\Kernel\Bundle\BundleMetadata;
 use SymPress\Kernel\Bundle\BundleRegistry;
 use SymPress\Kernel\Kernel\AbstractKernel;
+use SymPress\Kernel\Kernel\KernelConfigurationResolver;
 use SymPress\Kernel\Location\Locations;
 use SymPress\Kernel\SiteConfig;
 use SymPress\Kernel\Tests\Support\TestSiteConfig;
@@ -31,6 +32,25 @@ final class ConfigPrecedenceTest extends TestCase
 
         self::assertSame($projectDir . '/var/cache/test/kernel', $container->builder()->getParameter('kernel.cache_dir'));
         self::assertSame($projectDir . '/var/log', $container->builder()->getParameter('kernel.logs_dir'));
+    }
+
+    public function testDefaultLogDirectoryLeavesThePublicDocumentRoot(): void
+    {
+        $projectDir = $this->tmpPath('public-project');
+        mkdir($projectDir);
+        $_SERVER['DOCUMENT_ROOT'] = $projectDir;
+
+        try {
+            $resolver = new KernelConfigurationResolver($projectDir, 'test', $this->config());
+            $logDir = (string) $resolver->logDir();
+            $this->paths[] = dirname($logDir, 2);
+
+            self::assertStringStartsNotWith($projectDir, $logDir);
+            self::assertStringEndsWith('/test/log', $logDir);
+            self::assertStringStartsNotWith($resolver->cacheDir(), $logDir, 'cache:clear must not delete the logs.');
+        } finally {
+            unset($_SERVER['DOCUMENT_ROOT']);
+        }
     }
 
     public function testColdBootRequiresBundlesConfigurationOnce(): void
