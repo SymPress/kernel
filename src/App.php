@@ -353,6 +353,6 @@ final class App
             return;
         }
 
-        do_action($action, ...$arguments);
+        do_action($action, ...array_values($arguments));
     }
 }
